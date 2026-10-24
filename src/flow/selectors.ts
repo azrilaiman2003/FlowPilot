@@ -24,7 +24,12 @@ export const BALANCE_RE = /([\d.,]+)\s+Google Flow credits?/i;
 export const PROJECT_LINK_CSS = 'a[href*="/project/"]';
 export const PROJECT_PATH_RE = /\/project\/([0-9a-f-]+)/i;
 export const OUTPUT_CHIP_RE = /^x[1-4]$/;
-export const RESOLUTION_CHIP_RE = /^\d{3,4}p$/;
+/** A resolution chip. Flow renders some with an info icon whose ligature joins the label: "360pinfo". */
+export const RESOLUTION_CHIP_RE = /^\d{3,4}p(?![0-9])/;
+/** The resolution a chip stands for, without the text of an icon after it ("360pinfo" -> "360p"). */
+export const resolutionLabel = (text: string) => /^\s*(\d{3,4}p)/.exec(text)?.[1] ?? text.trim();
+/** Matches the chip whose label is `text`, whatever icon text follows it. */
+export const chipLabelRe = (text: string) => new RegExp(`^${text}(?![0-9])`);
 export const DURATION_CHIP_RE = /^\d+s$/;
 export const FLOW_IMAGE_RE = /flow-content\.google\/image\/([0-9a-f-]+)/i;
 /** Media hosts of result images; video thumbnails are recognised by structure, not by host. */

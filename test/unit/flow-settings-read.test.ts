@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { projectIdFromHref } from "../../src/flow/navigation.js";
-import { CREDITS_RE, RATIO_ICON } from "../../src/flow/selectors.js";
+import {
+  CREDITS_RE,
+  RATIO_ICON,
+  RESOLUTION_CHIP_RE,
+  chipLabelRe,
+  resolutionLabel,
+} from "../../src/flow/selectors.js";
 import {
   parseCredits,
   parseModelItem,
@@ -97,5 +103,24 @@ describe("projectIdFromHref", () => {
   it("ignores the viewer suffix and unrelated links", () => {
     expect(projectIdFromHref(`/project/${id}/edit/abc`, base)).toBe(id);
     expect(projectIdFromHref("/about", base)).toBeUndefined();
+  });
+});
+
+describe("resolution chips", () => {
+  // Flow renders 360p with an info icon whose ligature is part of the chip text: "360pinfo".
+  it("matches a resolution chip that has an icon after its label", () => {
+    expect(RESOLUTION_CHIP_RE.test("720p")).toBe(true);
+    expect(RESOLUTION_CHIP_RE.test("360pinfo")).toBe(true);
+    expect(RESOLUTION_CHIP_RE.test("8s")).toBe(false);
+    expect(resolutionLabel("360pinfo")).toBe("360p");
+    expect(resolutionLabel("720p")).toBe("720p");
+  });
+
+  it("finds a chip by its label, whatever icon text follows it", () => {
+    expect(chipLabelRe("360p").test("360pinfo")).toBe(true);
+    expect(chipLabelRe("720p").test("720p")).toBe(true);
+    expect(chipLabelRe("10s").test("10s")).toBe(true);
+    expect(chipLabelRe("1s").test("10s")).toBe(false);
+    expect(chipLabelRe("360p").test("3600p")).toBe(false);
   });
 });

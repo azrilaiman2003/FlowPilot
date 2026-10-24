@@ -7,7 +7,9 @@ import {
   modeButton,
   outputChip,
   ratioChip,
+  chipLabelRe,
   resolutionChips,
+  resolutionLabel,
   selectors,
 } from "./selectors.js";
 import { ensureClassicComposer } from "./settings-apply.js";
@@ -29,7 +31,7 @@ async function chipTexts(chips: Locator): Promise<string[]> {
 }
 
 async function pickChip(page: Page, chips: Locator, text: string): Promise<void> {
-  await clickRobust(chips.filter({ hasText: new RegExp(`^${text}$`) }));
+  await clickRobust(chips.filter({ hasText: chipLabelRe(text) }));
   await page.waitForTimeout(300);
 }
 
@@ -83,7 +85,7 @@ async function readModel(
   await pickChip(page, outputChip(page, 1), "x1");
   const trigger = await readSettingsTrigger(page);
   const ratios = await ratiosAvailable(page);
-  const chipRes = await chipTexts(resolutionChips(page));
+  const chipRes = [...new Set((await chipTexts(resolutionChips(page))).map(resolutionLabel))];
   const chipDur = (await chipTexts(durationChips(page))).map((s) => Number.parseInt(s, 10));
   let credits: ModelInfo["credits"] = (await readCredits(page)) ?? 0;
   if (chipRes.length + chipDur.length > 0) {
@@ -119,7 +121,7 @@ async function restore(page: Page, original: TriggerSettings, modelName: string)
   const index = items.findIndex((m) => m.name === modelName);
   if (index >= 0) await selectModel(page, index);
   const exact = (chips: Locator, text: string) =>
-    chips.filter({ hasText: new RegExp(`^${text}$`) });
+    chips.filter({ hasText: chipLabelRe(text) });
   const targets: (Locator | undefined)[] = [
     original.ratio ? ratioChip(page, original.ratio) : undefined,
     original.resolution ? exact(resolutionChips(page), original.resolution) : undefined,

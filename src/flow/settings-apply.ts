@@ -5,11 +5,13 @@ import { t } from "../i18n/index.js";
 import { clickRobust, dismissOverlays } from "./overlays.js";
 import {
   RATIO_ICON,
+  chipLabelRe,
   durationChips,
   modeButton,
   outputChip,
   ratioChip,
   resolutionChips,
+  resolutionLabel,
   selectors,
   subModeChip,
 } from "./selectors.js";
@@ -83,7 +85,7 @@ export function diffSettings(wanted: WantedSettings, actual: TriggerSettings): s
 const notApplied = (details: string) =>
   new FlowPilotError("settings_not_applied", "flow.gen.settingsNotApplied", { details });
 
-const exact = (chips: Locator, text: string) => chips.filter({ hasText: new RegExp(`^${text}$`) });
+const exact = (chips: Locator, text: string) => chips.filter({ hasText: chipLabelRe(text) });
 
 /** Error for a requested option that the current Flow UI does not offer. */
 export function optionNotAvailable(field: string, wanted: string, offered: string[]) {
@@ -269,7 +271,8 @@ export async function applySettings(
   }
   if (request.resolution) {
     const all = resolutionChips(page);
-    await pick(page, "resolution", request.resolution, exact(all, request.resolution), all);
+    const offered = async () => (await visibleTexts(all)).map(resolutionLabel);
+    await pick(page, "resolution", request.resolution, exact(all, request.resolution), offered);
   }
   if (request.duration) {
     const all = durationChips(page);
