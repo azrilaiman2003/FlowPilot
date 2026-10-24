@@ -132,10 +132,13 @@ describe("file naming", () => {
       tierPatterns(upscale).map((re) => re.test(label));
     expect(tried("original", "720p Original size")).toEqual([true]);
     expect(tried("4k", "4K Upscaled")).toEqual([true]);
-    expect(tried(undefined, "4K Upscaled")).toEqual([true, false, false]);
-    expect(tried(undefined, "1080p Upscaled")).toEqual([false, true, false]);
-    expect(tried(undefined, "2K Upscaled")).toEqual([false, true, false]);
-    expect(tried(undefined, "1K Original size")).toEqual([false, false, true]);
+    expect(tried(undefined, "4K Upscaled")).toEqual([true, false, false, false]);
+    expect(tried(undefined, "1080p Upscaled")).toEqual([false, true, false, false]);
+    expect(tried(undefined, "2K Upscaled")).toEqual([false, true, false, false]);
+    // A 360p video offers a 720p upscale; a 720p video's own "720p Original size" is not one.
+    expect(tried(undefined, "720p Upscaled")).toEqual([false, false, true, false]);
+    expect(tried(undefined, "720p Original size")).toEqual([false, false, false, true]);
+    expect(tried(undefined, "1K Original size")).toEqual([false, false, false, true]);
   });
 
   it("chooses the tier item and rejects gated or disabled ones", () => {
@@ -151,6 +154,21 @@ describe("file naming", () => {
       kind: "locked",
     });
     expect(chooseTier(open("720p Original size"), tierPatterns("4k"))).toEqual({ kind: "none" });
+  });
+
+  it("downloads a 360p video's 720p upscale, and a 720p video's 1080p one", () => {
+    const open = (...labels: string[]) => labels.map((label) => ({ label, disabled: false }));
+    expect(chooseTier(open("360p Original size", "720p Upscaled"), tierPatterns(undefined))).toEqual({
+      kind: "pick",
+      index: 1,
+    });
+    expect(
+      chooseTier(open("720p Original size", "1080p Upscaled"), tierPatterns(undefined)),
+    ).toEqual({ kind: "pick", index: 1 });
+    expect(chooseTier(open("720p Original size"), tierPatterns(undefined))).toEqual({
+      kind: "pick",
+      index: 0,
+    });
   });
 
   it("downloads the best the user's plan offers when no quality is asked for", () => {

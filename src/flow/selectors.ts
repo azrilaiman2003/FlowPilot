@@ -70,6 +70,8 @@ export const BANNER_ALERT_CSS =
 
 /** Download tier patterns: the original, the 1080p/2K upscale and the 4K one. */
 export const TIER_RE = { original: /original/i, "1080p": /2K|1080p/i, "4k": /4K/i } as const;
+/** The 720p upscale Flow offers for a 360p video; a 720p video's own "720p Original size" is not one. */
+export const UPSCALED_720P_RE = /^(?!.*original).*720p/i;
 /** Any item of a download tier menu, e.g. "1K Original size", "1080p Upscaled", "270p Animated GIF". */
 export const TIER_ITEM_RE = /\b(\d{3,4}p|\dK)\b/;
 /** Only a video's tiers are named by height. */

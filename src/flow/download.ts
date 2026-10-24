@@ -10,6 +10,7 @@ import {
   GATED_TIER_RE,
   TIER_ITEM_RE,
   TIER_RE,
+  UPSCALED_720P_RE,
   VIDEO_EXT_RE,
   VIDEO_TIER_RE,
   mediaUrl,
@@ -28,11 +29,13 @@ export interface DownloadedResult {
 export const resultBaseName = (jobId: string, n: number) => `${jobId}-${n}`;
 
 /**
- * The tiers to try, best first. Left out, the best the user's plan offers: 4K, then the 1080p/2K upscale, else the
- * original. A quality asked for is the only one tried.
+ * The tiers to try, best first. Left out, the best the user's plan offers: 4K, then the 1080p/2K upscale, then the
+ * 720p upscale of a 360p video, else the original. A quality asked for is the only one tried.
  */
 export const tierPatterns = (upscale: Upscale | undefined): RegExp[] =>
-  upscale ? [TIER_RE[upscale]] : [TIER_RE["4k"], TIER_RE["1080p"], TIER_RE.original];
+  upscale
+    ? [TIER_RE[upscale]]
+    : [TIER_RE["4k"], TIER_RE["1080p"], UPSCALED_720P_RE, TIER_RE.original];
 
 /** `<project>-media-<id>`, with the characters Windows does not allow in a file name turned into "-". */
 export const mediaBaseName = (project: string, mediaId: string) =>
