@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 import { FlowPilotError } from "../core/errors.js";
 import { profileDir as resolveProfileDir } from "../core/paths.js";
 import type { SessionStatus } from "../core/schemas.js";
+import { hideCookieNotice } from "../flow/overlays.js";
 import { t } from "../i18n/index.js";
 import { closeChromeGracefully, findChromeProcesses } from "./processes.js";
 
@@ -206,6 +207,8 @@ export class BrowserSession {
     const goto = page.goto.bind(page);
     page.goto = (url, options) => goto(withEnglishUi(url), options);
     await this.applyWindowVisibility(page);
+    // Best effort, like the window placement: a page it cannot reach still works where the notice is absent.
+    await hideCookieNotice(page).catch(() => undefined);
     return page;
   }
 

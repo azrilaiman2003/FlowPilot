@@ -85,6 +85,20 @@ export const mediaUrl = (projectId: string, mediaId: string) =>
   `https://flow.google.com/project/${projectId}/edit/${mediaId}?hl=en`;
 
 export const SETTINGS_TRIGGER_LABEL = "Settings trigger";
+export const MODEL_BUTTON_LABEL = "Select model family";
+/**
+ * Google's cookie notice at the foot of the page. In FlowPilot's 1280x800 window it covers the composer, so clicks
+ * meant for the settings pill and the submit button land on it (verified live, December 2026).
+ */
+export const COOKIE_NOTICE_CSS = ".glue-cookie-notification-bar";
+/** Label of the image aspect ratio menu button, e.g. "Aspect ratio: 9:16". */
+export const ASPECT_RATIO_LABEL_RE = /^\s*aspect ratio:\s*(\d+:\d+)/i;
+/** The ratio an aspect ratio menu button stands for, from its label. */
+export const ratioFromLabel = (label: string | null | undefined) =>
+  label ? ASPECT_RATIO_LABEL_RE.exec(label)?.[1] : undefined;
+/** Matches the ratio menu item for `ratio`: "16:9 Widescreen" is 16:9, and 1:1 never matches "1:16". */
+export const ratioItemRe = (ratio: string) =>
+  new RegExp(`^\\s*${ratio.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9])`);
 
 const dialogOf = (page: Page) => page.getByRole("dialog", { name: /add assets/i });
 
@@ -165,11 +179,21 @@ export const selectors = {
     locate: (page) => page.getByText(CREDITS_RE),
   },
   modelDropdown: {
-    describe: "Model dropdown button (arrow_drop_down), not the settings trigger",
-    locate: (page) =>
-      page
-        .locator(`button:not([aria-label="${SETTINGS_TRIGGER_LABEL}"])`)
-        .filter({ hasText: /arrow_drop_down/ }),
+    // The aspect ratio menu button also shows arrow_drop_down and comes first, so match the label.
+    describe: `Model menu button with aria-label "${MODEL_BUTTON_LABEL}"`,
+    locate: (page) => page.locator(`button[aria-label="${MODEL_BUTTON_LABEL}"]`),
+  },
+  aspectRatioButton: {
+    describe: 'Image aspect ratio menu button with aria-label "Aspect ratio: <ratio>"',
+    locate: (page) => page.locator('button[aria-label^="Aspect ratio"]'),
+  },
+  ratioMenuItems: {
+    describe: 'Items of the open aspect ratio menu (menuitemradio, e.g. "16:9 Widescreen")',
+    locate: (page) => page.locator("[role=menuitemradio]:visible"),
+  },
+  settingsLayer: {
+    describe: "Open settings popover or menu panel (Angular CDK overlays, closed with Escape)",
+    locate: (page) => page.locator("flow-prompt-box-settings:visible, .mat-mdc-menu-panel:visible"),
   },
   modelMenuItems: {
     describe: "Items of the open model menu",
@@ -301,6 +325,8 @@ export const modeButton = (page: Page, mode: "video" | "image") =>
   chip(page, mode === "video" ? /Video$/ : /Image$/);
 export const ratioChip = (page: Page, ratio: string) =>
   chip(page, new RegExp(`^${RATIO_ICON[ratio]}`));
+export const ratioMenuItem = (page: Page, ratio: string) =>
+  selectors.ratioMenuItems.locate(page).filter({ hasText: ratioItemRe(ratio) });
 export const resolutionChips = (page: Page) => chip(page, RESOLUTION_CHIP_RE);
 export const durationChips = (page: Page) => chip(page, DURATION_CHIP_RE);
 export const outputChip = (page: Page, n: number) => chip(page, new RegExp(`^x${n}$`));

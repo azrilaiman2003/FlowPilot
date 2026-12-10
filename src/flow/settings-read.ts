@@ -1,7 +1,7 @@
 import type { Page } from "playwright-core";
 import { FlowPilotError } from "../core/errors.js";
 import { clickRobust } from "./overlays.js";
-import { CREDITS_RE, RATIO_ICON, selectors } from "./selectors.js";
+import { CREDITS_RE, RATIO_ICON, ratioFromLabel, selectors } from "./selectors.js";
 
 export interface TriggerSettings {
   mode: "video" | "image";
@@ -49,11 +49,15 @@ export function parseCredits(text: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-/** Turns a menu item or dropdown text ("volume_up Veo 3.1 - Fast", "🍌 Nano Banana 2") into a model. */
-export function parseModelItem(text: string): MenuModel {
+/**
+ * Turns a menu item or dropdown text ("volume_up Veo 3.1 - Fast", "🍌 Nano Banana 2") into a model. `caption` is the
+ * item's note ("Leaving Dec 22"), which Flow renders after the name and is no part of it.
+ */
+export function parseModelItem(text: string, caption = ""): MenuModel {
   // Icon ligatures are glued to the name ("volume_upVeo 3.1"), so no word boundaries.
   const audio = text.includes("volume_up");
-  const name = text
+  const note = caption.trim();
+  const name = (note ? text.replace(note, "") : text)
     .replace(/volume_up|volume_off|arrow_drop_down/g, "")
     .replace(/^[^\p{L}\p{N}]+/u, "")
     .replace(/\s+/g, " ")
@@ -103,6 +107,18 @@ export async function openModelMenu(page: Page): Promise<void> {
 
 /** Reads the items of the open model menu. */
 export async function readModelMenu(page: Page): Promise<MenuModel[]> {
-  const texts = await selectors.modelMenuItems.locate(page).allTextContents();
-  return texts.map(parseModelItem).filter((m) => m.name);
+  const items = await selectors.modelMenuItems.locate(page).evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      text: node.textContent ?? "",
+      caption: node.querySelector(".caption")?.textContent ?? "",
+    })),
+  );
+  return items.map((item) => parseModelItem(item.text, item.caption)).filter((m) => m.name);
+}
+
+/** The image ratio from the aspect ratio menu button; undefined where Flow shows ratio chips instead (video). */
+export async function readAspectRatio(page: Page): Promise<string | undefined> {
+  const button = selectors.aspectRatioButton.locate(page).first();
+  if (!(await button.isVisible().catch(() => false))) return undefined;
+  return ratioFromLabel(await button.getAttribute("aria-label").catch(() => null));
 }

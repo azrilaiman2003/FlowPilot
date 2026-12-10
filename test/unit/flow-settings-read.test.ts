@@ -5,6 +5,8 @@ import {
   RATIO_ICON,
   RESOLUTION_CHIP_RE,
   chipLabelRe,
+  ratioFromLabel,
+  ratioItemRe,
   resolutionLabel,
 } from "../../src/flow/selectors.js";
 import {
@@ -21,6 +23,15 @@ describe("parseSettingsTrigger", () => {
       durationSec: 8,
       ratio: "16:9",
       outputs: 1,
+    });
+  });
+
+  it("reads the image trigger of a whole-number model version", () => {
+    expect(parseSettingsTrigger("🍌 Nano Banana 3 crop_9_16 x2")).toEqual({
+      mode: "image",
+      model: "Nano Banana 3",
+      ratio: "9:16",
+      outputs: 2,
     });
   });
 
@@ -81,6 +92,32 @@ describe("parseModelItem", () => {
       name: "Nano Banana 2",
       audio: false,
     });
+  });
+
+  // Flow's model menu (December 2026) renders a note after the name of a model it is retiring.
+  it("leaves the menu item's note out of the name", () => {
+    expect(parseModelItem("🍌 Nano Banana Pro Leaving Dec 22 ", " Leaving Dec 22 ")).toEqual({
+      name: "Nano Banana Pro",
+      audio: false,
+    });
+    expect(parseModelItem("🍌 Nano Banana 3", "")).toEqual({ name: "Nano Banana 3", audio: false });
+  });
+});
+
+describe("image aspect ratio menu", () => {
+  it("reads the ratio from the menu button's label", () => {
+    expect(ratioFromLabel("Aspect ratio: 9:16")).toBe("9:16");
+    expect(ratioFromLabel("Aspect ratio: 21:9")).toBe("21:9");
+    expect(ratioFromLabel("Settings trigger")).toBeUndefined();
+    expect(ratioFromLabel(null)).toBeUndefined();
+  });
+
+  it("matches the menu item of exactly that ratio", () => {
+    expect(ratioItemRe("16:9").test(" 16:9 Widescreen ")).toBe(true);
+    expect(ratioItemRe("1:1").test("1:1 Profile")).toBe(true);
+    expect(ratioItemRe("1:1").test("1:16")).toBe(false);
+    expect(ratioItemRe("16:9").test("21:9 Cinematic")).toBe(false);
+    expect(ratioItemRe("9:16").test("9:16 Stories")).toBe(true);
   });
 });
 

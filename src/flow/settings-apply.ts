@@ -10,6 +10,7 @@ import {
   modeButton,
   outputChip,
   ratioChip,
+  ratioMenuItem,
   resolutionChips,
   resolutionLabel,
   selectors,
@@ -20,6 +21,7 @@ import {
   openSettings,
   parseCredits,
   parseModelItem,
+  readAspectRatio,
   readModelMenu,
   readSettingsTrigger,
   type TriggerSettings,
@@ -195,6 +197,30 @@ async function chooseModel(
   return replaced ? { replaced } : {};
 }
 
+/** Video ratios are chips in the popover; image ratios are items of the "Aspect ratio" menu. */
+async function chooseRatio(page: Page, ratio: string): Promise<void> {
+  const menu = selectors.aspectRatioButton.locate(page).first();
+  if (!(await usable(ratioChip(page, ratio))) && (await usable(menu))) {
+    if ((await readAspectRatio(page)) === ratio) return;
+    await clickRobust(menu);
+    const items = selectors.ratioMenuItems.locate(page);
+    await items
+      .first()
+      .waitFor({ state: "visible", timeout: 3000 })
+      .catch(() => undefined);
+    const offered = async () =>
+      (await items.allTextContents()).map((s) => /\d+:\d+/.exec(s)?.[0] ?? s.trim());
+    await pick(page, "ratio", ratio, ratioMenuItem(page, ratio), offered);
+    return;
+  }
+  const offered = async () => {
+    const found: string[] = [];
+    for (const r of Object.keys(RATIO_ICON)) if (await usable(ratioChip(page, r))) found.push(r);
+    return found;
+  };
+  await pick(page, "ratio", ratio, ratioChip(page, ratio), offered);
+}
+
 /** Splits a model label into its name and its numeric version, when it ends in one: "Nano Banana 2.1" -> ["Nano Banana", 2.1]. */
 function splitVersion(label: string): { name: string; version?: number } {
   const trimmed = label.trim();
@@ -260,15 +286,7 @@ export async function applySettings(
     ? await chooseModel(page, request.model, options.allowModelReplacement === true)
     : {};
   const wantedModel = replaced ?? request.model;
-  if (request.ratio) {
-    const ratios = Object.keys(RATIO_ICON);
-    const offered = async () => {
-      const found: string[] = [];
-      for (const r of ratios) if (await usable(ratioChip(page, r))) found.push(r);
-      return found;
-    };
-    await pick(page, "ratio", request.ratio, ratioChip(page, request.ratio), offered);
-  }
+  if (request.ratio) await chooseRatio(page, request.ratio);
   if (request.resolution) {
     const all = resolutionChips(page);
     const offered = async () => (await visibleTexts(all)).map(resolutionLabel);
@@ -289,6 +307,7 @@ export async function applySettings(
 
   await openSettings(page);
   const trigger = await readSettingsTrigger(page);
+  const menuRatio = await readAspectRatio(page);
   const model = await readModelName(page);
   const diffs = diffSettings(
     {
@@ -299,7 +318,8 @@ export async function applySettings(
       ...(request.resolution ? { resolution: request.resolution } : {}),
       ...(request.duration ? { durationSec: request.duration } : {}),
     },
-    { ...trigger, model },
+    // The pill shows a ratio icon only for the ratios it has one for; the menu button names every ratio.
+    { ...trigger, model, ...(menuRatio ? { ratio: menuRatio } : {}) },
   );
   if (diffs.length > 0) {
     await dismissOverlays(page);
