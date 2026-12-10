@@ -196,6 +196,11 @@ export const selectors = {
     describe: "Open settings popover or menu panel (Angular CDK overlays, closed with Escape)",
     locate: (page) => page.locator("flow-prompt-box-settings:visible, .mat-mdc-menu-panel:visible"),
   },
+  lengthSlider: {
+    describe:
+      'Video "Length" slider (input type=range) shown instead of duration chips, e.g. by Omni 1.2 Flash',
+    locate: (page) => page.locator("flow-prompt-box-settings input[type=range]"),
+  },
   modelMenuItems: {
     describe: "Items of the open model menu",
     locate: (page) => page.locator("[role=menuitem]"),

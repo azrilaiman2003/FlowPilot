@@ -17,7 +17,12 @@ import {
   classifyResultImg,
   resultId,
 } from "../../src/flow/results.js";
-import { diffSettings, optionNotAvailable } from "../../src/flow/settings-apply.js";
+import {
+  diffSettings,
+  lengthSliderRange,
+  lengthSliderTarget,
+  optionNotAvailable,
+} from "../../src/flow/settings-apply.js";
 import { setLocale } from "../../src/i18n/index.js";
 
 describe("classifyResultImg", () => {
@@ -158,7 +163,9 @@ describe("file naming", () => {
 
   it("downloads a 360p video's 720p upscale, and a 720p video's 1080p one", () => {
     const open = (...labels: string[]) => labels.map((label) => ({ label, disabled: false }));
-    expect(chooseTier(open("360p Original size", "720p Upscaled"), tierPatterns(undefined))).toEqual({
+    expect(
+      chooseTier(open("360p Original size", "720p Upscaled"), tierPatterns(undefined)),
+    ).toEqual({
       kind: "pick",
       index: 1,
     });
@@ -256,6 +263,23 @@ describe("diffSettings", () => {
     const video = { mode: "video", outputs: 1, resolution: "720p", durationSec: 8 } as const;
     expect(diffSettings({ mode: "video", outputs: 1 }, video)).toEqual([]);
     expect(diffSettings({ ...video, durationSec: 4 }, video)).toHaveLength(1);
+  });
+});
+
+// Omni 1.2 Flash (December 2026): a Length slider from 0 to 12 whose value is the length minus 3 seconds.
+describe("Length slider", () => {
+  const omni = { min: 0, max: 12 };
+
+  it("moves the slider by the difference between the shown and the wanted length", () => {
+    expect(lengthSliderTarget({ ...omni, value: 5 }, 8, 4)).toBe(1);
+    expect(lengthSliderTarget({ ...omni, value: 5 }, 8, 10)).toBe(7);
+    expect(lengthSliderTarget({ ...omni, value: 0 }, 3, 15)).toBe(12);
+  });
+
+  it("refuses a length the slider cannot reach and names the range it offers", () => {
+    expect(lengthSliderTarget({ ...omni, value: 5 }, 8, 2)).toBeUndefined();
+    expect(lengthSliderTarget({ ...omni, value: 5 }, 8, 16)).toBeUndefined();
+    expect(lengthSliderRange({ ...omni, value: 5 }, 8)).toBe("3s-15s");
   });
 });
 

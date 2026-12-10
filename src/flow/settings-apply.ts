@@ -197,6 +197,73 @@ async function chooseModel(
   return replaced ? { replaced } : {};
 }
 
+export interface SliderState {
+  value: number;
+  min: number;
+  max: number;
+}
+
+/**
+ * Where to move the Length slider for `wantedSec`. Its value is not the length (Omni 1.2 Flash maps 0..12 to
+ * 3..15 s), so the offset comes from the length the pill shows for the current value. Undefined when the slider
+ * cannot reach that length.
+ */
+export function lengthSliderTarget(
+  slider: SliderState,
+  shownSec: number,
+  wantedSec: number,
+): number | undefined {
+  const target = slider.value + wantedSec - shownSec;
+  return target >= slider.min && target <= slider.max ? target : undefined;
+}
+
+/** The lengths the slider offers, e.g. "3s-15s". */
+export function lengthSliderRange(slider: SliderState, shownSec: number): string {
+  const offset = shownSec - slider.value;
+  return `${slider.min + offset}s-${slider.max + offset}s`;
+}
+
+/**
+ * Sets the clip length: duration chips where Flow shows them, else the Length slider (Omni 1.2 Flash). A model
+ * with one length shows neither, so the request passes when the pill already shows that length.
+ */
+async function chooseDuration(page: Page, seconds: number): Promise<void> {
+  const wanted = `${seconds}s`;
+  const chips = durationChips(page);
+  if ((await chips.filter({ visible: true }).count()) > 0) {
+    await pick(page, "duration", wanted, exact(chips, wanted), chips);
+    return;
+  }
+  const notOffered = async (offered: string[]) => {
+    await dismissOverlays(page).catch(() => undefined);
+    return optionNotAvailable("duration", wanted, offered);
+  };
+  const slider = selectors.lengthSlider.locate(page).first();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const shown = (await readSettingsTrigger(page)).durationSec;
+    if (shown === seconds) return;
+    if (shown === undefined || !(await usable(slider))) {
+      throw await notOffered(shown === undefined ? [] : [`${shown}s`]);
+    }
+    const state = await slider.evaluate((el) => {
+      const input = el as HTMLInputElement;
+      return { value: Number(input.value), min: Number(input.min), max: Number(input.max) };
+    });
+    const target = lengthSliderTarget(state, shown, seconds);
+    if (target === undefined) throw await notOffered([lengthSliderRange(state, shown)]);
+    // Setting the value and sending input and change is what moves Flow's slider (verified live, December 2026).
+    await slider.evaluate((el, value) => {
+      const input = el as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, String(target));
+    await page.waitForTimeout(400);
+  }
+  const shown = (await readSettingsTrigger(page)).durationSec;
+  if (shown !== seconds) throw await notOffered(shown === undefined ? [] : [`${shown}s`]);
+}
+
 /** Video ratios are chips in the popover; image ratios are items of the "Aspect ratio" menu. */
 async function chooseRatio(page: Page, ratio: string): Promise<void> {
   const menu = selectors.aspectRatioButton.locate(page).first();
@@ -292,11 +359,7 @@ export async function applySettings(
     const offered = async () => (await visibleTexts(all)).map(resolutionLabel);
     await pick(page, "resolution", request.resolution, exact(all, request.resolution), offered);
   }
-  if (request.duration) {
-    const all = durationChips(page);
-    const wanted = `${request.duration}s`;
-    await pick(page, "duration", wanted, exact(all, wanted), all);
-  }
+  if (request.duration) await chooseDuration(page, request.duration);
   await pick(
     page,
     "outputs",
