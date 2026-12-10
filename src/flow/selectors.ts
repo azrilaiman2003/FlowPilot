@@ -141,9 +141,10 @@ export const selectors = {
     locate: (page) => page.getByRole("button", { name: /back button/i }),
   },
   agentToggle: {
-    describe: 'Composer button named exactly "Agent" (aria-pressed true when agent mode is on)',
+    describe:
+      'Composer button named "Flow Agent" (once "Agent"; aria-pressed true when agent mode is on)',
     locate: (page) =>
-      page.locator("flow-prompt-box").getByRole("button", { name: "Agent", exact: true }),
+      page.locator("flow-prompt-box").getByRole("button", { name: /^(Flow )?Agent$/ }),
   },
   agentPanel: {
     describe: "Agent chat side panel (flow-agent-panel); replaces flow-prompt-box while open",
@@ -294,10 +295,10 @@ export const selectors = {
   },
   attachedReferences: {
     describe:
-      "Flow images attached as references in flow-prompt-box (uploads, and saved characters served from googleusercontent)",
+      'Images attached as references in flow-prompt-box: uploads (alt "Ingredient image", served from flow.google.com/asb/ since December 2026) and saved characters',
     locate: (page) =>
       page.locator(
-        'flow-prompt-box img[src*="flow-content.google/image/"], flow-prompt-box img[alt="Character ingredient image"]',
+        'flow-prompt-box img[src*="flow-content.google/image/"], flow-prompt-box img[alt="Ingredient image"], flow-prompt-box img[alt="Character ingredient image"]',
       ),
   },
   cdkBackdrop: {
